@@ -38,10 +38,12 @@ alignment, outline, shadow, alpha and rotation rules and returns the laid-out li
 instead of pixels. Widths and font metrics come from the page, through the host.
 
 **The host is what only the page can answer.** [`pgzero/_web/host.py`](pgzero/_web/host.py)
-defines it: `measure_text()`, `font_metrics()` and `play_sound()`. A page installs its own with
-`host.install()`. Without one, `DefaultHost` approximates pygame's default font and records the
-sounds asked for, so the fork runs and is tested in plain CPython. A sound's length is read from
-its file ([`soundinfo.py`](pgzero/_web/soundinfo.py)), because a worker can't wait on the page.
+defines it: `measure_text()`, `font_metrics()`, `play_sound()` and `sound_length()`. A page
+installs its own with `host.install()`. Without one, `DefaultHost` approximates pygame's default
+font and records the sounds asked for, so the fork runs and is tested in plain CPython. Every
+answer must come at once, because a worker can't wait on the page. A sound's length comes from the
+host when the page supplies that sound itself (then the file under `sounds/` may be an empty
+placeholder); otherwise it is read from the file ([`soundinfo.py`](pgzero/_web/soundinfo.py)).
 
 **The main loop is split so a page can drive it.** `PGZeroGame.mainloop()` was one `while True`
 loop. Its set-up is now `start()`, and the body of the loop is `step(events, dt)`: handle the

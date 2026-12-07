@@ -43,14 +43,19 @@ class Sound:
         if file is None or hasattr(file, "read"):
             raise NotImplementedError("Sounds come from the sounds/ folder in the browser.")
         path = os.fspath(file)
-        with open(path, "rb") as f:
-            data = f.read()
-        try:
-            self._length = soundinfo.length(data)
-        except soundinfo.UnsupportedSound as e:
-            raise error("Unsupported audio format: {}".format(e)) from None
         self.name = os.path.splitext(os.path.basename(path))[0]
         self._volume = 1.0
+        # A sound the page supplies has its length from the page; any other is
+        # read from its file.
+        length = getattr(host.get(), "sound_length", lambda name: None)(self.name)
+        if length is None:
+            with open(path, "rb") as f:
+                data = f.read()
+            try:
+                length = soundinfo.length(data)
+            except soundinfo.UnsupportedSound as e:
+                raise error("Unsupported audio format: {}".format(e)) from None
+        self._length = float(length)
 
     def play(self, loops=0, maxtime=0, fade_ms=0):
         host.get().play_sound(self.name)

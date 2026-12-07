@@ -191,6 +191,23 @@ class SoundTest(unittest.TestCase):
             host.install(previous)
         self.assertEqual(recorder.sounds_played, ["powerup", "vorbis1"])
 
+    def test_host_lengths_for_the_pages_own_sounds(self):
+        class Catalogue(host.DefaultHost):
+            def sound_length(self, name):
+                return {"beep": 0.25}.get(name)
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "sounds"))
+        open(os.path.join(root, "sounds", "beep.wav"), "wb").close()  # a placeholder
+        previous = host.install(Catalogue())
+        try:
+            set_root(os.path.join(root, "game.py"))
+            sounds.cache.clear()
+            self.assertEqual(sounds.beep.get_length(), 0.25)
+        finally:
+            host.install(previous)
+            set_root(__file__)
+            sounds.cache.clear()
+
     def test_music_and_tone_say_so(self):
         from pgzero import tone
         with self.assertRaisesRegex(NotImplementedError, "Music isn't available"):

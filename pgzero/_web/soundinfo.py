@@ -1,7 +1,8 @@
 """A sound file's length, read from the file itself.
 
 pgzero's Sound.get_length() must answer at once, and a program in a Web Worker
-cannot wait on the page to decode audio. So the length comes from the file:
+cannot wait on the page to decode audio. So unless the host knows the sound
+(host.py, sound_length), the length comes from the file:
 for WAV, the size of its audio data and its rate; for Ogg Vorbis, the position
 of its last sample. A file in an encoding pygame cannot play either (GSM or MP3
 inside a WAV, say) raises, as pygame does, so pgzero explains what it found.

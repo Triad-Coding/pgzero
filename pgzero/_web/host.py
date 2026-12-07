@@ -1,10 +1,10 @@
 """What the browser backend needs from the page, behind one replaceable object.
 
 Drawing needs nothing from the page: it becomes a display list (see surface.py).
-Three things can only be answered or done where the program is shown: how wide
+Some things can only be answered or done where the program is shown: how wide
 a line of text is in the font the page draws it with, the font's height and line
-spacing, and playing a sound. (A sound's length is read from its file: see
-soundinfo.py.)
+spacing, and playing a sound. A sound's length the page may know too, for the
+sounds it supplies itself; otherwise it is read from the file (soundinfo.py).
 
 A page that runs pgzero installs its own host with install(). Without one,
 DefaultHost answers from measurements of pygame 2.6.1's default font
@@ -20,9 +20,14 @@ A host is any object with these methods:
         get_ascent() give them.
     play_sound(name: str) -> None
         Start the sound and return at once. Sounds overlap.
+    sound_length(name: str) -> float or None
+        The length in seconds of a sound the page supplies, or None to read
+        it from the sound's file. With a length here, the file under sounds/
+        only has to exist: it may be empty.
 
-measure_text and font_metrics are called while the program runs and must
-answer at once: in a Web Worker, measure with an OffscreenCanvas there.
+Every method is called while the program runs and must answer at once: in a
+Web Worker, measure text with an OffscreenCanvas there, and answer lengths
+from a table the worker already holds.
 """
 
 
@@ -45,6 +50,9 @@ class DefaultHost:
 
     def play_sound(self, name):
         self.sounds_played.append(name)
+
+    def sound_length(self, name):
+        return None
 
 
 _host = DefaultHost()
