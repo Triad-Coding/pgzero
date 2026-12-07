@@ -143,10 +143,11 @@ text layout, sounds, parity with pygame, and that no module imports pygame. The 
 ## Branches
 
 As in Triad Coding's site repository: work happens on a work branch, which merges into `dev`;
-`dev` is promoted to `staging`, and `staging` to `main`. `dev` starts from the `1.2.1` tag, not
-from upstream's `main`, which has moved on since that release. Upstream's branches, copied when the
-repository was forked, are left as they were; `main` is still upstream's for now. The site runs a
-commit it vendors and pins by hash, so a push here changes nothing it serves.
+`dev` is promoted to `staging`, and `staging` to `main`. All three descend from the `1.2.1` tag.
+Upstream's own `main`, which has moved on since that release, was replaced here on 2026-12-07 (it
+was at `2e32d72`; [upstream](https://github.com/lordmauve/pgzero) still has it). Upstream's other
+branches, copied when the repository was forked, are left as they were. The site runs a commit it
+vendors and pins by hash, so a push here changes nothing it serves.
 
 ## Licence and changes
 
