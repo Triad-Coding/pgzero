@@ -140,6 +140,14 @@ import it. The new tests are `test/test_web_*.py`: the main loop and `play.py`, 
 text layout, sounds, parity with pygame, and that no module imports pygame. The workflow in
 `.github/workflows/ci.yml` runs both, and the regeneration check, on every push.
 
+## Branches
+
+As in Triad Coding's site repository: work happens on a work branch, which merges into `dev`;
+`dev` is promoted to `staging`, and `staging` to `main`. `dev` starts from the `1.2.1` tag, not
+from upstream's `main`, which has moved on since that release. Upstream's branches, copied when the
+repository was forked, are left as they were; `main` is still upstream's for now. The site runs a
+commit it vendors and pins by hash, so a push here changes nothing it serves.
+
 ## Licence and changes
 
 Pygame Zero is licensed under the GNU Lesser General Public License version 3, and so is this fork
