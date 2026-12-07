@@ -1,5 +1,5 @@
-import pygame
-import pygame.draw
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 from . import ptext
 from .rect import RECT_CLASSES
 from . import loaders

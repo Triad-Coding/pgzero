@@ -2,8 +2,8 @@ import os.path
 import sys
 
 from types import ModuleType
-import pygame.image
-import pygame.mixer
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 
 from . import ptext
 

@@ -1,73 +1,53 @@
-name: "Test, Build, Publish"
+# Modified by Triad Coding, 2026-12: this fork runs in the browser, with no
+# pygame, and is not published to PyPI. The workflow tests the browser backend
+# in CPython and in Pyodide, and checks that the tables generated from pygame
+# are current. See WEB.md.
+name: Web backend tests
 
 on:
   workflow_dispatch:
   push:
-  release:
-    types:
-    - published
   pull_request:
 
 jobs:
-  test:
+  cpython:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v1
-    - name: Set up Python 3.7
-      uses: actions/setup-python@v1
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
       with:
-        python-version: 3.7
-    - name: Install sound libraries
-      run: |
-          sudo apt-get install libsndfile1 libvorbis0a pulseaudio
-          pulseaudio -D --start
-    - name: Install xvfb
-      run: |
-          sudo apt-get install xvfb
-    - name: Run tests under xvfb
-      run: |
-        xvfb-run --auto-servernum python setup.py test
-    - name: Cleanup xvfb pidx
-      uses: bcomnes/cleanup-xvfb@v1
-    - uses: actions/upload-artifact@master
-      if: ${{ failure() }}
-      with:
-          name: failed-image
-          path: test/failed-image
+        # Pyodide 0.26.4's Python.
+        python-version: "3.12"
+    - name: Install numpy (for pgzero's tone tests)
+      run: python -m pip install numpy
+    - name: Run the tests
+      run: python -m unittest discover -s test -t . -p "*test*.py" -v
 
-  buildpackage:
-    needs: [test]
+  pyodide:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v1
-    - uses: actions/setup-python@v2
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
       with:
-        python-version: 3.8
+        node-version: "22"
+    - name: Run the tests inside Pyodide
+      working-directory: tools/pyodide
+      run: |
+        npm ci
+        npm test
 
-    - name: Install wheel and SDist requirements
-      run: python -m pip install "setuptools>=42.0" wheel twine
-
-    - name: Build SDist
-      run: python setup.py sdist bdist_wheel
-
-    - uses: actions/upload-artifact@v2
-      with:
-        path: |
-            dist/*.tar.gz
-            dist/*.whl
-
-  publish:
-    needs: [buildpackage]
+  generated-from-pygame:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags')
-
     steps:
-    - uses: actions/download-artifact@v2
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
       with:
-        name: artifact
-        path: dist
-
-    - uses: pypa/gh-action-pypi-publish@master
-      with:
-        user: __token__
-        password: ${{ secrets.pypi_password }}
+        python-version: "3.12"
+    - name: Install pygame 2.6.1
+      run: python -m pip install pygame==2.6.1
+    - name: Regenerate the key, colour and reference tables
+      run: |
+        python tools/gen_web_constants.py
+        python tools/gen_web_reference.py
+    - name: They must match what is committed
+      run: git diff --exit-code

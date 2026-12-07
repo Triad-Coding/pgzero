@@ -26,12 +26,12 @@ import re
 from functools import lru_cache
 
 import math
-import pygame
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 try:
     import numpy as np
 except ImportError:
     np = None
-import pygame.sndarray
 from threading import Thread, Lock
 from queue import Queue
 
@@ -184,8 +184,15 @@ def play(pitch, duration):
     note_queue.put(args)
 
 
-if np is None:
-    def play(hz, length):
-        raise RuntimeError(
-            'Tone generation depends on Numpy, which is not available'
-        )
+# Modified by Triad Coding, 2026-12: the browser backend cannot play sounds made
+# from samples yet, so play() and create() say so, numpy or not. Note parsing
+# (validate_note, note_to_hertz) is unchanged. See WEB.md.
+_UNAVAILABLE = "tone isn't available in the browser yet. Try sounds instead."
+
+
+def play(pitch, duration):
+    raise NotImplementedError(_UNAVAILABLE)
+
+
+def create(pitch, duration):
+    raise NotImplementedError(_UNAVAILABLE)

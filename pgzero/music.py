@@ -1,4 +1,5 @@
-from pygame.mixer import music as _music
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from ._web.mixer import music as _music
 from .loaders import ResourceLoader
 from . import constants
 

@@ -6,10 +6,9 @@ path = os.path.join(os.path.dirname(__file__), 'README.rst')
 with open(path, encoding='utf8') as f:
     LONG_DESCRIPTION = f.read()
 
-install_requires = [
-    'pygame~=2.0',
-    'numpy',
-]
+# Modified by Triad Coding, 2026-12: the browser backend replaces pygame, and
+# numpy is needed only by tone, which the browser doesn't have yet. See WEB.md.
+install_requires = []
 
 extras_require = {
     ':python_version < "3.4"': ["enum34"],

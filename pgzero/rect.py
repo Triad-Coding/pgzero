@@ -1,33 +1,7 @@
 # -*- coding: utf-8 -*-
-import pygame.rect
-
-
-class Rect(pygame.rect.Rect):
-    __slots__ = ()
-
-    # From Pygame docs
-    VALID_ATTRIBUTES = """
-        x y
-        top  left  bottom  right
-        topleft  bottomleft  topright  bottomright
-        midtop  midleft  midbottom  midright
-        center  centerx  centery
-        size  width  height
-        w h
-    """.split()
-
-    def __setattr__(self, key, value):
-        try:
-            pygame.rect.Rect.__setattr__(self, key, value)
-        except AttributeError as e:
-            from .spellcheck import suggest
-            suggestions = suggest(key, self.VALID_ATTRIBUTES)
-            msg = e.args[0]
-            if suggestions:
-                msg += "; did you mean {!r}?".format(suggestions[0])
-            raise AttributeError(msg) from None
-
-Rect.__doc__ = pygame.rect.Rect.__doc__
+# Modified by Triad Coding, 2026-12: Rect is built on ZRect, not pygame.Rect
+# (see the end of this file). See WEB.md.
+import math
 
 
 class NoIntersect(Exception):
@@ -69,7 +43,7 @@ class ZRect:
         elif len(args) == 1:
             self.x, self.y, self.w, self.h = args[0]
         else:
-            raise TypeError("%s should be called with one, two or four arguments" % (cls.__name__))
+            raise TypeError("%s should be called with one, two or four arguments" % (type(self).__name__))
 
         self.rect = self
 
@@ -495,4 +469,95 @@ class ZRect:
         return [(k, v) for (k, v) in dict.items() if self.colliderect(v if use_values else k)]
 
 
-RECT_CLASSES = (pygame.rect.Rect, ZRect)
+# Modified by Triad Coding, 2026-12: pygame is not available in the browser, so
+# Rect is now ZRect with pygame's integer behaviour, in place of a subclass of
+# pygame.Rect. See WEB.md.
+class Rect(ZRect):
+    """pygame.Rect: a rectangle with integer coordinates.
+
+    Building a Rect truncates its numbers and setting an attribute rounds them,
+    as pygame 2.6 does. Setting an attribute a Rect doesn't have is an error.
+    """
+
+    # From Pygame docs
+    VALID_ATTRIBUTES = """
+        x y
+        top  left  bottom  right
+        topleft  bottomleft  topright  bottomright
+        midtop  midleft  midbottom  midright
+        center  centerx  centery
+        size  width  height
+        w h
+    """.split()
+
+    def __init__(self, *args):
+        parsed = ZRect(*args)
+        d = self.__dict__
+        d['x'], d['y'], d['w'], d['h'] = (
+            int(parsed.x), int(parsed.y), int(parsed.w), int(parsed.h))
+        d['rect'] = self
+
+    def __setattr__(self, key, value):
+        if key in ('x', 'y', 'w', 'h'):
+            self.__dict__[key] = _round(value)
+        elif key in self.VALID_ATTRIBUTES:
+            ZRect.__setattr__(self, key, value)
+        else:
+            from .spellcheck import suggest
+            suggestions = suggest(key, self.VALID_ATTRIBUTES)
+            msg = "'Rect' object has no attribute {!r}".format(key)
+            if suggestions:
+                msg += "; did you mean {!r}?".format(suggestions[0])
+            raise AttributeError(msg)
+
+    # Where ZRect works in floats, pygame works in ints: a value set is rounded
+    # first, and half a width is the width floor-divided by 2.
+    right = property(lambda r: r.x + r.w, lambda r, v: r._place(x=_round(v) - r.w))
+    bottom = property(lambda r: r.y + r.h, lambda r, v: r._place(y=_round(v) - r.h))
+    centerx = property(lambda r: r.x + _half(r.w),
+                       lambda r, v: r._place(x=_round(v) - _half(r.w)))
+    centery = property(lambda r: r.y + _half(r.h),
+                       lambda r, v: r._place(y=_round(v) - _half(r.h)))
+    topright = property(lambda r: (r.right, r.y), lambda r, p: r._pair(p, 'right', 'top'))
+    bottomleft = property(lambda r: (r.x, r.bottom), lambda r, p: r._pair(p, 'left', 'bottom'))
+    bottomright = property(lambda r: (r.right, r.bottom),
+                           lambda r, p: r._pair(p, 'right', 'bottom'))
+    midtop = property(lambda r: (r.centerx, r.y), lambda r, p: r._pair(p, 'centerx', 'top'))
+    midleft = property(lambda r: (r.x, r.centery), lambda r, p: r._pair(p, 'left', 'centery'))
+    midbottom = property(lambda r: (r.centerx, r.bottom),
+                         lambda r, p: r._pair(p, 'centerx', 'bottom'))
+    midright = property(lambda r: (r.right, r.centery),
+                        lambda r, p: r._pair(p, 'right', 'centery'))
+    center = property(lambda r: (r.centerx, r.centery),
+                      lambda r, p: r._pair(p, 'centerx', 'centery'))
+
+    def _place(self, **values):
+        self.__dict__.update(values)
+
+    def _pair(self, pair, xattr, yattr):
+        x, y = pair
+        setattr(self, xattr, x)
+        setattr(self, yattr, y)
+
+    # inflate() halves toward zero, as C's x / 2, unlike the accessors above.
+    def inflate(self, x, y):
+        x, y = int(x), int(y)
+        return self.__class__(self.x - int(x / 2), self.y - int(y / 2), self.w + x, self.h + y)
+
+    def inflate_ip(self, x, y):
+        x, y = int(x), int(y)
+        self.x, self.y, self.w, self.h = (
+            self.x - int(x / 2), self.y - int(y / 2), self.w + x, self.h + y)
+
+
+def _round(value):
+    """Round half away from zero, as pygame does when an attribute is set."""
+    return int(math.copysign(math.floor(abs(value) + 0.5), value))
+
+
+def _half(value):
+    """Half of an int, as pygame takes it: floor division, so -5 halves to -3."""
+    return int(value) // 2
+
+
+RECT_CLASSES = (Rect, ZRect)

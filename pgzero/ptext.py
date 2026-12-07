@@ -18,7 +18,8 @@ and used under CC0.
 from __future__ import division
 
 from math import ceil, sin, cos, radians
-import pygame
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame, and getsurf() lays text out for the page instead of rendering it. See WEB.md.
+from . import _web as pygame
 
 DEFAULT_FONT_SIZE = 24
 REFERENCE_FONT_SIZE = 100
@@ -234,6 +235,15 @@ def getsurf(text, fontname=None, fontsize=None, sysfontname=None, bold=None, ita
             underline=None, width=None, widthem=None, strip=None, color=None,
             background=None, antialias=True, ocolor=None, owidth=None, scolor=None, shadow=None,
             gcolor=None, alpha=1.0, align=None, lineheight=None, angle=0, cache=True):
+    """Lay text out as ptext does, for the page to draw.
+
+    Modified by Triad Coding, 2026-12: in the browser there are no pixels to
+    render, so this returns a TextSurface (pgzero/_web/surface.py) holding the
+    lines, where each goes and how to style them, with exactly the size the
+    rendering version gave. draw() and drawbox() position it unchanged. Where
+    ptext gives an option precedence over another, so does this: a shadow
+    replaces an outline. See WEB.md.
+    """
     global _tick, _surf_size_total
     if fontname is None:
         fontname = DEFAULT_FONT_NAME
@@ -265,102 +275,49 @@ def getsurf(text, fontname=None, fontsize=None, sysfontname=None, bold=None, ita
         _surf_tick_usage[key] = _tick
         _tick += 1
         return _surf_cache[key]
+
     texts = wrap(text, fontname, fontsize, sysfontname, bold, italic, underline,
                  width=width, widthem=widthem, strip=strip)
-    if angle:
-        surf0 = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color, background, antialias,
-                        ocolor, owidth, scolor, shadow, gcolor, alpha, align, lineheight, cache=cache)
-        if angle in (90, 180, 270):
-            surf = pygame.transform.rotate(surf0, angle)
-        else:
-            surf = pygame.transform.rotozoom(surf0, angle, 1.0)
-        _unrotated_size[(surf.get_size(), angle, text)] = surf0.get_size()
-    elif alpha < 1.0:
-        surf0 = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color, background, antialias,
-                        ocolor, owidth, scolor, shadow, gcolor=gcolor, align=align,
-                        lineheight=lineheight, cache=cache)
-        surf = surf0.copy()
-        array = pygame.surfarray.pixels_alpha(surf)
-        array[:, :] = (array[:, :] * alpha).astype(array.dtype)
-        del array
-    elif spx is not None:
-        surf0 = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color=color, background=(0, 0, 0, 0), antialias=antialias,
-                        gcolor=gcolor, align=align, lineheight=lineheight, cache=cache)
-        ssurf = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color=scolor, background=(0, 0, 0, 0), antialias=antialias,
-                        align=align, lineheight=lineheight, cache=cache)
-        w0, h0 = surf0.get_size()
-        sx, sy = spx
-        surf = pygame.Surface((w0 + abs(sx), h0 + abs(sy))).convert_alpha()
-        surf.fill(background or (0, 0, 0, 0))
-        dx, dy = max(sx, 0), max(sy, 0)
-        surf.blit(ssurf, (dx, dy))
-        x0, y0 = abs(sx) - dx, abs(sy) - dy
-        if len(color) > 3 and color[3] == 0:
-            array = pygame.surfarray.pixels_alpha(surf)
-            array0 = pygame.surfarray.pixels_alpha(surf0)
-            array[x0:x0 + w0, y0:y0 +
-                  h0] -= array0.clip(max=array[x0:x0 + w0, y0:y0 + h0])
-            del array, array0
-        else:
-            surf.blit(surf0, (x0, y0))
-    elif opx is not None:
-        surf0 = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color=color, background=(0, 0, 0, 0), antialias=antialias,
-                        gcolor=gcolor, align=align, lineheight=lineheight, cache=cache)
-        osurf = getsurf(text, fontname, fontsize, sysfontname, bold, italic, underline,
-                        width, widthem, strip, color=ocolor, background=(0, 0, 0, 0), antialias=antialias,
-                        align=align, lineheight=lineheight, cache=cache)
-        w0, h0 = surf0.get_size()
-        surf = pygame.Surface((w0 + 2 * opx, h0 + 2 * opx)).convert_alpha()
-        surf.fill(background or (0, 0, 0, 0))
-        for dx, dy in _circlepoints(opx):
-            surf.blit(osurf, (dx + opx, dy + opx))
-        if len(color) > 3 and color[3] == 0:
-            array = pygame.surfarray.pixels_alpha(surf)
-            array0 = pygame.surfarray.pixels_alpha(surf0)
-            array[opx:-opx, opx:-
-                  opx] -= array0.clip(max=array[opx:-opx, opx:-opx])
-            del array, array0
-        else:
-            surf.blit(surf0, (opx, opx))
-    else:
-        font = getfont(fontname, fontsize, sysfontname,
-                       bold, italic, underline)
-        # pygame.Font.render does not allow passing None as an argument value
-        # for background.
-        if background is None or (len(background) > 3 and background[3] == 0) or gcolor is not None:
-            lsurfs = [font.render(text, antialias, color).convert_alpha()
-                      for text in texts]
-        else:
-            lsurfs = [font.render(text, antialias, color,
-                                  background).convert_alpha() for text in texts]
-        if gcolor is not None:
-            import numpy
-            m = numpy.clip(numpy.arange(
-                lsurfs[0].get_height()) * 2.0 / font.get_ascent() - 1.0, 0, 1)
-            for lsurf in lsurfs:
-                array = pygame.surfarray.pixels3d(lsurf)
-                for j in (0, 1, 2):
-                    array[:, :, j] = (
-                        (1.0 - m) * array[:, :, j] + m * gcolor[j]).astype(array.dtype)
-                del array
+    font = getfont(fontname, fontsize, sysfontname, bold, italic, underline)
+    widths = [font.size(line)[0] for line in texts]
+    w0 = max(widths)
+    linesize = font.get_linesize() * lineheight
+    ys = [int(round(k * linesize)) for k in range(len(texts))]
+    h0 = ys[-1] + font.get_height()
 
-        if len(lsurfs) == 1 and gcolor is None:
-            surf = lsurfs[0]
+    # Where the text itself starts in the block, and how big the block is.
+    ox = oy = 0
+    outline = shadow_op = None
+    if spx is not None:
+        sx, sy = spx
+        ox, oy = abs(sx) - max(sx, 0), abs(sy) - max(sy, 0)
+        w0, h0 = w0 + abs(sx), h0 + abs(sy)
+        shadow_op = [sx, sy, list(scolor[:3])]
+    elif opx is not None:
+        ox = oy = opx
+        w0, h0 = w0 + 2 * opx, h0 + 2 * opx
+        outline = [opx, list(ocolor[:3])]
+    textw = max(widths)
+    lines = [[line, ox + int(round(align * (textw - lw))), oy + y]
+             for line, lw, y in zip(texts, widths, ys)]
+
+    if angle:
+        if angle in (90, 180, 270):
+            size = pygame.transform.rotated_size(w0, h0, angle)
         else:
-            w = max(lsurf.get_width() for lsurf in lsurfs)
-            linesize = font.get_linesize() * lineheight
-            ys = [int(round(k * linesize)) for k in range(len(lsurfs))]
-            h = ys[-1] + font.get_height()
-            surf = pygame.Surface((w, h)).convert_alpha()
-            surf.fill(background or (0, 0, 0, 0))
-            for y, lsurf in zip(ys, lsurfs):
-                x = int(round(align * (w - lsurf.get_width())))
-                surf.blit(lsurf, (x, y))
+            size = pygame.transform.rotozoomed_size(w0, h0, angle, 1.0)
+        _unrotated_size[(size, angle, text)] = (w0, h0)
+    else:
+        size = (w0, h0)
+
+    has_background = background is not None and not (len(background) > 3 and background[3] == 0)
+    surf = pygame.surface.TextSurface(
+        size, (w0, h0), angle, alpha, font.px, bold, italic,
+        list(color[:3]),
+        list(background) + [255] * (4 - len(background)) if has_background else None,
+        list(gcolor[:3]) if gcolor is not None else None,
+        outline, shadow_op, lines,
+    )
     if cache:
         w, h = surf.get_size()
         _surf_size_total += 4 * w * h

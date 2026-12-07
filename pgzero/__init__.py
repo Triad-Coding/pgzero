@@ -5,4 +5,5 @@ use 'pgzrun' to run the game file.
 
 """
 
-__version__ = '1.2.1'
+# Modified by Triad Coding, 2026-12: the browser fork of 1.2.1. See WEB.md.
+__version__ = '1.2.1+web.1'

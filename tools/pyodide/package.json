@@ -1,0 +1,12 @@
+{
+  "name": "pgzero-web-pyodide-tests",
+  "private": true,
+  "description": "Runs the fork's tests inside Pyodide, the Python the browser runs it in.",
+  "type": "module",
+  "scripts": {
+    "test": "node run-tests.mjs ../.."
+  },
+  "dependencies": {
+    "pyodide": "0.26.4"
+  }
+}

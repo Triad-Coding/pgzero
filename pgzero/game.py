@@ -2,7 +2,8 @@ import sys
 import operator
 import time
 
-import pygame
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 import pgzero.clock
 import pgzero.keyboard
 import pgzero.screen
@@ -57,13 +58,8 @@ class PGZeroGame:
         changed = False
         mod = self.mod
 
-        icon = getattr(self.mod, 'ICON', DEFAULTICON)
-        if icon and icon != self.icon:
-            if icon is DEFAULTICON:
-                self.show_default_icon()
-            else:
-                pygame.display.set_icon(pygame.image.load(icon))
-            self.icon = icon
+        # Modified by Triad Coding, 2026-12: a page has no window icon, so ICON
+        # is not read. See WEB.md.
 
         w = getattr(mod, 'WIDTH', 800)
         h = getattr(mod, 'HEIGHT', 600)
@@ -86,11 +82,11 @@ class PGZeroGame:
 
     @staticmethod
     def show_default_icon():
-        """Show a default icon loaded from Pygame Zero resources."""
-        from io import BytesIO
-        from pkgutil import get_data
-        buf = BytesIO(get_data(__name__, 'data/icon.png'))
-        pygame.display.set_icon(pygame.image.load(buf))
+        """Show a default icon loaded from Pygame Zero resources.
+
+        Modified by Triad Coding, 2026-12: a page has no window icon, so this
+        does nothing. See WEB.md.
+        """
 
     EVENT_HANDLERS = {
         pygame.MOUSEBUTTONDOWN: 'on_mouse_down',
@@ -219,40 +215,70 @@ class PGZeroGame:
             pygame.display.quit()
             pygame.mixer.quit()
 
+    # Modified by Triad Coding, 2026-12: the main loop's set-up and the body of
+    # its `while True` are start() and step(), so that a page can drive the game
+    # one event or one frame at a time; mainloop() calls them in a loop. See WEB.md.
+
     def mainloop(self):
         """Run the main loop of Pygame Zero."""
         clock = pygame.time.Clock()
-        self.reinit_screen()
-
-        update = self.get_update_func()
-        draw = self.get_draw_func()
-        self.load_handlers()
-
-        pgzclock = pgzero.clock.clock
-
-        self.need_redraw = True
+        self.start()
         while True:
             dt = clock.tick(60) / 1000.0
+            self.step(pygame.event.get(), dt)
 
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    return
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_q and \
-                            event.mod & (pygame.KMOD_CTRL | pygame.KMOD_META):
-                        sys.exit(0)
-                    self.keyboard._press(event.key)
-                elif event.type == pygame.KEYUP:
-                    self.keyboard._release(event.key)
-                self.dispatch_event(event)
+    def start(self):
+        """Open the screen and find draw(), update() and the event handlers.
 
-            pgzclock.tick(dt)
+        Returns the first frame's display list (see pgzero/_web/surface.py).
+        """
+        self.reinit_screen()
+        self._update = self.get_update_func()
+        self._draw = self.get_draw_func()
+        self.load_handlers()
+        self.need_redraw = True
+        return self.step()
 
-            if update:
-                update(dt)
+    def needs_ticks(self):
+        """Whether the game must be stepped every frame, not only on events.
 
-            screen_change = self.reinit_screen()
-            if screen_change or update or pgzclock.fired or self.need_redraw:
-                draw()
-                pygame.display.flip()
-                self.need_redraw = False
+        True when it has an update() or anything is scheduled on the clock
+        (clock.schedule(), animate()). An events-only game needs no ticks:
+        nothing happens between key presses.
+        """
+        clock = pgzero.clock.clock
+        return bool(self._update or clock.events or clock._each_tick)
+
+    def step(self, events=(), dt=0.0):
+        """One pass of the main loop: handle `events`, advance the clock by `dt`
+        seconds, call update(), and draw if anything changed.
+
+        Returns the frame's display list, or None when nothing needed drawing.
+        Ops drawn outside draw(), in a handler, go out with the next frame,
+        as they reach the screen at the next flip on a desktop.
+        """
+        pgzclock = pgzero.clock.clock
+        for event in events:
+            if event.type == pygame.QUIT:
+                sys.exit(0)
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_q and \
+                        event.mod & (pygame.KMOD_CTRL | pygame.KMOD_META):
+                    sys.exit(0)
+                self.keyboard._press(event.key)
+            elif event.type == pygame.KEYUP:
+                self.keyboard._release(event.key)
+            self.dispatch_event(event)
+
+        pgzclock.tick(dt)
+
+        if self._update:
+            self._update(dt)
+
+        screen_change = self.reinit_screen()
+        if screen_change or self._update or pgzclock.fired or self.need_redraw:
+            self._draw()
+            pygame.display.flip()
+            self.need_redraw = False
+            return pygame.display.get_surface().take_ops()
+        return None

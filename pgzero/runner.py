@@ -1,4 +1,5 @@
-import pygame
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 pygame.mixer.pre_init(frequency=22050, size=-16, channels=2)
 pygame.init()
 

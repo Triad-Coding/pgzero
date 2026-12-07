@@ -1,4 +1,5 @@
-import pygame
+# Modified by Triad Coding, 2026-12: imports the browser backend in place of pygame. See WEB.md.
+from . import _web as pygame
 from math import radians, sin, cos, atan2, degrees, sqrt
 
 from . import game

@@ -3,6 +3,20 @@ Pygame Zero
 
 A zero-boilerplate games programming framework for Python 3, based on Pygame.
 
+This fork runs in the browser
+-----------------------------
+
+This is Triad Coding's fork of Pygame Zero 1.2.1. It runs Pygame Zero programs
+in a web page, in Pyodide, with no pygame: a pure-Python backend in
+``pgzero/_web/`` stands in for the parts of pygame that Pygame Zero uses, and
+records what a program draws as a display list that the page paints on a
+canvas. A page drives the game with ``PGZeroGame.step()``, one key press or one
+frame at a time. `WEB.md <WEB.md>`_ explains the design, lists every change
+made to Pygame Zero, and says what isn't available in the browser yet.
+
+Like Pygame Zero, the fork is licensed under the GNU LGPL version 3 (see
+``COPYING``). Upstream: https://github.com/lordmauve/pgzero
+
 Some examples
 -------------
 
